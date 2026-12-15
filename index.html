@@ -156,9 +156,11 @@ html[data-theme="dark"] .b-bot .v{background:#4b4b55}
 .b-base .v{background:#b9472f}
 
 /* Layout */
-.shell{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:266px minmax(0,1fr);gap:0}
+.shell{max-width:1320px;margin:0 auto;display:grid;grid-template-columns:266px minmax(0,1fr);grid-template-areas:"menu hero" "menu content"}
+.shell > .hero{grid-area:hero}
+.shell > .content{grid-area:content}
 .sidebar{
-  position:sticky;top:var(--topbar-h);align-self:start;height:calc(100vh - var(--topbar-h));overflow-y:auto;
+  grid-area:menu;position:sticky;top:var(--topbar-h);align-self:start;height:calc(100vh - var(--topbar-h));overflow-y:auto;
   padding:30px 22px 60px;border-inline-end:1px solid var(--border);
 }
 .sidebar::-webkit-scrollbar{width:8px}
@@ -273,18 +275,18 @@ body.nav-open .overlay{opacity:1;visibility:visible}
 .sidebar{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 
 @media (max-width:980px){
-  .shell{grid-template-columns:1fr}
+  .shell{grid-template-columns:minmax(0,1fr);grid-template-areas:"hero" "content"}
   #menuBtn{display:grid}
   .brand .sub{display:none}
   .brand-pill{height:30px}
   .logo{width:30px;height:30px}
   .sidebar{
-    position:fixed;top:var(--topbar-h);right:0;left:auto;height:calc(100dvh - var(--topbar-h));width:min(290px,84vw);
+    grid-area:auto;position:fixed;top:var(--topbar-h);right:0;left:auto;height:calc(100dvh - var(--topbar-h));width:min(290px,84vw);
     max-width:100vw;z-index:58;background:var(--surface);margin:0;
     border-inline-end:none;border-left:1px solid var(--border);box-shadow:-20px 0 40px -20px rgba(0,0,0,.4);
-    transform:translateX(100%);transition:transform .24s ease;padding:24px 22px 60px;overflow-y:auto;
+    transform:translateX(100%);visibility:hidden;transition:transform .24s ease,visibility .24s;padding:24px 22px 60px;overflow-y:auto;
   }
-  body.nav-open .sidebar{transform:translateX(0)}
+  body.nav-open .sidebar{transform:translateX(0);visibility:visible}
   body.nav-open{overflow:hidden}
   .nav-link.active::before{display:none}
   .content{padding-inline:20px}
@@ -377,7 +379,7 @@ body.nav-open .overlay{opacity:1;visibility:visible}
 }
 
 
-#top > section.hero > div.hero-inner:nth-of-type(2) > div.cta-row.reveal:nth-of-type(1) > a.btn.btn-ghost:nth-of-type(2) > svg.icon {
+.hero .cta-row > a[href="https://github.com/Mmd-Amir/Faoxima"] > svg.icon {
     fill: currentColor;
     stroke: none;
 }
@@ -413,34 +415,6 @@ body.nav-open .overlay{opacity:1;visibility:visible}
 
 <main id="top">
 
-  <section class="hero">
-    <div class="grid" aria-hidden="true"></div>
-    <div class="hero-inner">
-      <span class="eyebrow reveal"><span class="dot"></span>ربات فروش و مدیریت نمایندگی VPN</span>
-      <h1 class="title reveal d1">faoxima</h1>
-      <p class="lede reveal d2">یک ربات تلگرامی حرفه‌ای برای فروش و مدیریت کاملاً خودکار روی چند پنل مختلف — ریفکتورشده از سورس متن‌باز <strong>میرزا</strong>.</p>
-      <div class="cta-row reveal d3">
-        <a class="btn btn-primary" href="#intro">شروع
-          <svg class="icon" viewBox="0 0 24 24"><path d="M13 5l-7 7 7 7M19 12H6"></path></svg>
-        </a>
-        <a class="btn btn-ghost" href="https://github.com/Mmd-Amir/Faoxima" target="_blank" rel="noopener">گیت‌هاب
-          <svg class="icon" viewBox="0 0 20 20" style="fill: currentcolor; stroke: none;"><g stroke-width="0"></g><g stroke-linecap="round" stroke-linejoin="round"></g><g>   <defs> </defs> <g stroke="none" stroke-width="1" fill="none" fill-rule="evenodd"> <g transform="translate(-140.000000, -7559.000000)" fill="currentColor"> <g transform="translate(56.000000, 160.000000)"> <path d="M94,7399 C99.523,7399 104,7403.59 104,7409.253 C104,7413.782 101.138,7417.624 97.167,7418.981 C96.66,7419.082 96.48,7418.762 96.48,7418.489 C96.48,7418.151 96.492,7417.047 96.492,7415.675 C96.492,7414.719 96.172,7414.095 95.813,7413.777 C98.04,7413.523 100.38,7412.656 100.38,7408.718 C100.38,7407.598 99.992,7406.684 99.35,7405.966 C99.454,7405.707 99.797,7404.664 99.252,7403.252 C99.252,7403.252 98.414,7402.977 96.505,7404.303 C95.706,7404.076 94.85,7403.962 94,7403.958 C93.15,7403.962 92.295,7404.076 91.497,7404.303 C89.586,7402.977 88.746,7403.252 88.746,7403.252 C88.203,7404.664 88.546,7405.707 88.649,7405.966 C88.01,7406.684 87.619,7407.598 87.619,7408.718 C87.619,7412.646 89.954,7413.526 92.175,7413.785 C91.889,7414.041 91.63,7414.493 91.54,7415.156 C90.97,7415.418 89.522,7415.871 88.63,7414.304 C88.63,7414.304 88.101,7413.319 87.097,7413.247 C87.097,7413.247 86.122,7413.234 87.029,7413.87 C87.029,7413.87 87.684,7414.185 88.139,7415.37 C88.139,7415.37 88.726,7417.2 91.508,7416.58 C91.513,7417.437 91.522,7418.245 91.522,7418.489 C91.522,7418.76 91.338,7419.077 90.839,7418.982 C86.865,7417.627 84,7413.783 84,7409.253 C84,7403.59 88.478,7399 94,7399"> </path> </g> </g> </g> </g></svg>
-        </a>
-        <a class="btn btn-ghost btn-telegram" href="https://t.me/faoxima" target="_blank" rel="noopener">کانال تلگرام
-          <svg class="icon" viewBox="0 0 240 240"><circle cx="120" cy="120" r="120" fill="#29a9eb"></circle><path fill="#fff" d="M98 175c-4 0-3.4-1.5-4.8-5.3L82 132.2l88-52" ></path><path fill="#fff" d="M98 175c3 0 4.4-1.4 6.2-3.1l16.7-16.2-20.8-12.6" opacity=".7"></path><path fill="#fff" d="M100.1 143.1l50.3 37.2c5.8 3.2 9.9 1.5 11.4-5.4l20.6-97.2c2.1-8.4-3.2-12.2-8.8-9.6l-121 46.7c-8.2 3.2-8.2 7.7-1.5 9.7l31 9.7 71.6-45.1c3.4-2 6.5-1 4 3.2z"></path></svg>
-        </a>
-      </div>
-      <div class="badges reveal d4">
-        <span class="badge b-license"><span class="k">License</span><span class="v">GPL-3.0</span></span>
-        <span class="badge b-php"><span class="k">PHP</span><span class="v">8.2 — 8.3</span></span>
-        <span class="badge b-tg"><span class="k">Telegram</span><span class="v">Bot API</span></span>
-        <span class="badge b-app"><span class="k">Mini App</span><span class="v">v1.3.5</span></span>
-        <span class="badge b-bot"><span class="k">Bot</span><span class="v">v1.3.5</span></span>
-        <span class="badge b-base"><span class="k">Based on</span><span class="v">Mirza</span></span>
-      </div>
-    </div>
-  </section>
-
   <div class="shell">
 
     <aside class="sidebar" id="sidebar">
@@ -474,6 +448,34 @@ body.nav-open .overlay{opacity:1;visibility:visible}
         </div>
       </nav>
     </aside>
+
+    <section class="hero">
+      <div class="grid" aria-hidden="true"></div>
+      <div class="hero-inner">
+        <span class="eyebrow reveal"><span class="dot"></span>ربات فروش و مدیریت نمایندگی VPN</span>
+        <h1 class="title reveal d1">faoxima</h1>
+        <p class="lede reveal d2">یک ربات تلگرامی حرفه‌ای برای فروش و مدیریت کاملاً خودکار روی چند پنل مختلف — ریفکتورشده از سورس متن‌باز <strong>میرزا</strong>.</p>
+        <div class="cta-row reveal d3">
+          <a class="btn btn-primary" href="#intro">شروع
+            <svg class="icon" viewBox="0 0 24 24"><path d="M13 5l-7 7 7 7M19 12H6"></path></svg>
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/Mmd-Amir/Faoxima" target="_blank" rel="noopener">گیت‌هاب
+            <svg class="icon" viewBox="0 0 20 20" style="fill: currentcolor; stroke: none;"><g stroke-width="0"></g><g stroke-linecap="round" stroke-linejoin="round"></g><g>   <defs> </defs> <g stroke="none" stroke-width="1" fill="none" fill-rule="evenodd"> <g transform="translate(-140.000000, -7559.000000)" fill="currentColor"> <g transform="translate(56.000000, 160.000000)"> <path d="M94,7399 C99.523,7399 104,7403.59 104,7409.253 C104,7413.782 101.138,7417.624 97.167,7418.981 C96.66,7419.082 96.48,7418.762 96.48,7418.489 C96.48,7418.151 96.492,7417.047 96.492,7415.675 C96.492,7414.719 96.172,7414.095 95.813,7413.777 C98.04,7413.523 100.38,7412.656 100.38,7408.718 C100.38,7407.598 99.992,7406.684 99.35,7405.966 C99.454,7405.707 99.797,7404.664 99.252,7403.252 C99.252,7403.252 98.414,7402.977 96.505,7404.303 C95.706,7404.076 94.85,7403.962 94,7403.958 C93.15,7403.962 92.295,7404.076 91.497,7404.303 C89.586,7402.977 88.746,7403.252 88.746,7403.252 C88.203,7404.664 88.546,7405.707 88.649,7405.966 C88.01,7406.684 87.619,7407.598 87.619,7408.718 C87.619,7412.646 89.954,7413.526 92.175,7413.785 C91.889,7414.041 91.63,7414.493 91.54,7415.156 C90.97,7415.418 89.522,7415.871 88.63,7414.304 C88.63,7414.304 88.101,7413.319 87.097,7413.247 C87.097,7413.247 86.122,7413.234 87.029,7413.87 C87.029,7413.87 87.684,7414.185 88.139,7415.37 C88.139,7415.37 88.726,7417.2 91.508,7416.58 C91.513,7417.437 91.522,7418.245 91.522,7418.489 C91.522,7418.76 91.338,7419.077 90.839,7418.982 C86.865,7417.627 84,7413.783 84,7409.253 C84,7403.59 88.478,7399 94,7399"> </path> </g> </g> </g> </g></svg>
+          </a>
+          <a class="btn btn-ghost btn-telegram" href="https://t.me/faoxima" target="_blank" rel="noopener">کانال تلگرام
+            <svg class="icon" viewBox="0 0 240 240"><circle cx="120" cy="120" r="120" fill="#29a9eb"></circle><path fill="#fff" d="M98 175c-4 0-3.4-1.5-4.8-5.3L82 132.2l88-52" ></path><path fill="#fff" d="M98 175c3 0 4.4-1.4 6.2-3.1l16.7-16.2-20.8-12.6" opacity=".7"></path><path fill="#fff" d="M100.1 143.1l50.3 37.2c5.8 3.2 9.9 1.5 11.4-5.4l20.6-97.2c2.1-8.4-3.2-12.2-8.8-9.6l-121 46.7c-8.2 3.2-8.2 7.7-1.5 9.7l31 9.7 71.6-45.1c3.4-2 6.5-1 4 3.2z"></path></svg>
+          </a>
+        </div>
+        <div class="badges reveal d4">
+          <span class="badge b-license"><span class="k">License</span><span class="v">GPL-3.0</span></span>
+          <span class="badge b-php"><span class="k">PHP</span><span class="v">8.2 — 8.3</span></span>
+          <span class="badge b-tg"><span class="k">Telegram</span><span class="v">Bot API</span></span>
+          <span class="badge b-app"><span class="k">Mini App</span><span class="v">v1.3.5</span></span>
+          <span class="badge b-bot"><span class="k">Bot</span><span class="v">v1.3.5</span></span>
+          <span class="badge b-base"><span class="k">Based on</span><span class="v">Mirza</span></span>
+        </div>
+      </div>
+    </section>
 
     <article class="content">
 
