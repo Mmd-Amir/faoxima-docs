@@ -1,0 +1,41 @@
+{
+  "format": "faoxima-custom-panel-api",
+  "version": 1,
+  "settings": {
+    "name": "Example WireGuard",
+    "origin": "https://panel.example.org",
+    "auth": "login",
+    "plan": "wireguard",
+    "time_format": "unix",
+    "identity_mode": "local",
+    "login": {
+      "path": "/api/admin/token",
+      "encoding": "form",
+      "user_field": "username",
+      "password_field": "password",
+      "token_field": "access_token"
+    },
+    "method": {"health":"GET","create":"POST","read":"GET","renew":"PUT","delete":"DELETE"},
+    "path": {
+      "health": "/api/admin",
+      "create": "/api/users",
+      "read": "/api/users/{id}",
+      "renew": "/api/users/{id}",
+      "delete": "/api/users/{id}"
+    },
+    "input": {"id":"username","quota_bytes":"data_limit","expires_at":"expire"},
+    "output": {"id":"username","status":"status","used_bytes":"used_traffic","quota_bytes":"data_limit","expires_at":"expire"},
+    "status": {"active":"active","disabled":"disabled","limited":"limited","expired":"expired"},
+    "create_json": {"status":"active","proxies":{"wireguard":{}},"inbounds":{}},
+    "delivery": {
+      "wireguard": {
+        "enabled": true,
+        "multiple": true,
+        "list_path": "/api/wg/user/{id}/configs",
+        "list_field": "endpoints",
+        "item_field": "id",
+        "download_path": "/api/wg/user/{id}/config?host={item}"
+      }
+    }
+  }
+}

@@ -1,0 +1,1846 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Faoxima Panel Connector",
+    "version": "1.0.0",
+    "summary": "HTTPS contract a panel, or an adapter in front of it, exposes so Faoxima can sell and manage services on it.",
+    "description": "Faoxima is the client. The connector (the panel itself or an adapter deployed by the panel developer) is the server.\n\nFaoxima keeps orders, prices, discounts, wallets, payment verification, refunds, reporting and Telegram/Mini App delivery. The connector only creates, reads, changes and removes services, and returns their client configuration.\n\nContract version 1. Breaking changes get a new path prefix (/v2). Faoxima sends every request to `<base>/v1/...` and checks `version` in GET /health.\n\nRequired capabilities: create, read, configs, renew, delete. Optional capabilities: set_enabled, reset_usage, rotate_configs, plans, lookup, on_hold, ip_limit, device_limit. Faoxima hides and refuses every operation whose capability is not declared.\n\nAll quotas and usage are bytes. All timestamps are UTC RFC 3339 with a trailing Z. `null` quota or expiry means unlimited; `null` used_bytes means usage is unavailable.\n\nHuman guide: https://mmd-amir.github.io/faoxima-docs/panel-api.html",
+    "license": {
+      "name": "GPL-3.0",
+      "identifier": "GPL-3.0-only"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://{host}{basePath}/v1",
+      "description": "Connector base URL entered in Faoxima. Faoxima appends /v1 when the entered URL does not end with it.",
+      "variables": {
+        "host": {
+          "default": "connector.example.org"
+        },
+        "basePath": {
+          "default": "/faoxima"
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "ConnectorKey": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "connection",
+      "description": "Health and capability discovery"
+    },
+    {
+      "name": "resources",
+      "description": "Plans and lookup"
+    },
+    {
+      "name": "services",
+      "description": "Service lifecycle"
+    },
+    {
+      "name": "configs",
+      "description": "Client configuration output"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "connection"
+        ],
+        "operationId": "checkHealth",
+        "summary": "Authenticated connection check and capability discovery",
+        "description": "Must not create, change or delete anything. Faoxima calls it when the panel is added, when the key or URL changes, from the panel uptime monitor and from the capability report, and caches the result for about five minutes. Return 200 whenever the key is valid, including when the upstream panel is down (status degraded, upstream.reachable false).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connector reachable and key accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                },
+                "examples": {
+                  "healthy": {
+                    "value": {
+                      "version": "1",
+                      "status": "ok",
+                      "upstream": {
+                        "reachable": true,
+                        "latency_ms": 84
+                      },
+                      "panel": {
+                        "name": "ExamplePanel",
+                        "version": "4.2.0"
+                      },
+                      "capabilities": [
+                        "create",
+                        "read",
+                        "configs",
+                        "renew",
+                        "delete",
+                        "set_enabled",
+                        "reset_usage",
+                        "rotate_configs",
+                        "plans",
+                        "lookup"
+                      ],
+                      "config_kinds": [
+                        "file",
+                        "link",
+                        "subscription"
+                      ],
+                      "limits": {
+                        "max_file_bytes": 1048576,
+                        "max_configs": 16,
+                        "rate_limit_per_minute": 120,
+                        "idempotency_retention_seconds": 604800,
+                        "max_label_length": 64
+                      }
+                    }
+                  },
+                  "upstreamDown": {
+                    "value": {
+                      "version": "1",
+                      "status": "degraded",
+                      "upstream": {
+                        "reachable": false,
+                        "message": "panel API timeout"
+                      },
+                      "capabilities": [
+                        "create",
+                        "read",
+                        "configs",
+                        "renew",
+                        "delete"
+                      ],
+                      "config_kinds": [
+                        "file"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/plans": {
+      "get": {
+        "tags": [
+          "resources"
+        ],
+        "operationId": "listPlans",
+        "summary": "Plans, profiles or resource groups an administrator can map to Faoxima products (capability: plans)",
+        "description": "Faoxima shows the list when the administrator sets the default plan or a product plan, and validates entered plan ids against it. Plan-level capabilities narrow the panel-level list for services created on that plan.",
+        "responses": {
+          "200": {
+            "description": "Plans",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanList"
+                },
+                "examples": {
+                  "plans": {
+                    "value": {
+                      "plans": [
+                        {
+                          "id": "wg-30d-50gb",
+                          "name": "WireGuard 30 days 50 GB",
+                          "protocols": [
+                            "wireguard"
+                          ],
+                          "capabilities": [
+                            "create",
+                            "read",
+                            "configs",
+                            "renew",
+                            "delete",
+                            "set_enabled",
+                            "reset_usage"
+                          ]
+                        },
+                        {
+                          "id": "vless-unlimited",
+                          "name": "VLESS unlimited",
+                          "protocols": [
+                            "vless"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unsupported"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/services": {
+      "get": {
+        "tags": [
+          "resources"
+        ],
+        "operationId": "lookupServices",
+        "summary": "Find services by label or status (capability: lookup)",
+        "description": "Used to adopt an existing remote service when Faoxima has no stored mapping for a username (panel migrated to the connector type), and by the on-hold reminder job (status=on_hold, which also needs the on_hold capability). Only services of the authenticated account may be returned. At least one filter is sent.",
+        "parameters": [
+          {
+            "name": "label",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 191
+            },
+            "description": "Exact label match"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ServiceStatus"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "description": "Opaque next_cursor from the previous page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching services",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceList"
+                },
+                "examples": {
+                  "byLabel": {
+                    "value": {
+                      "services": [
+                        {
+                          "id": "6c488a2b-fd7e-4f25-a3bf-929775b56690",
+                          "label": "fx_48213_k2m",
+                          "plan_id": "wg-30d-50gb",
+                          "status": "active",
+                          "enabled": true,
+                          "used_bytes": 0,
+                          "quota_bytes": 53687091200,
+                          "expires_at": "2027-01-12T10:00:00Z",
+                          "on_hold_duration_seconds": null,
+                          "online_at": null,
+                          "subscription_url": "https://sub.example.org/s/2f7d0c9e1a",
+                          "capabilities": [
+                            "create",
+                            "read",
+                            "configs",
+                            "renew",
+                            "delete",
+                            "set_enabled",
+                            "reset_usage",
+                            "rotate_configs"
+                          ],
+                          "created_at": "2026-12-13T10:00:00Z",
+                          "updated_at": "2026-12-13T10:00:00Z"
+                        }
+                      ],
+                      "next_cursor": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unsupported"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/services/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ServiceId"
+        }
+      ],
+      "put": {
+        "tags": [
+          "services"
+        ],
+        "operationId": "createService",
+        "summary": "Create a service under a Faoxima-assigned id (capability: create)",
+        "description": "Faoxima generates the id and stores it with the full request body before calling. A retry after a timeout sends the same id, the same body and the same Idempotency-Key (create-<id>). Return 201 when created, 200 with the same service when the id already exists with an equivalent body, 202 while creation is still running, 409 idempotency_conflict when the id or key exists with a different body, 409 service_deleted when the id was deleted earlier, and 409 label_conflict when the upstream panel requires unique names and the label is taken (Faoxima then retries with a new label and a new id).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateService"
+              },
+              "examples": {
+                "paid": {
+                  "value": {
+                    "plan_id": "wg-30d-50gb",
+                    "label": "fx_48213_k2m",
+                    "quota_bytes": 53687091200,
+                    "expires_at": "2027-01-12T10:00:00Z",
+                    "reference": "inv_9f2c41",
+                    "kind": "paid"
+                  }
+                },
+                "testOnHold": {
+                  "value": {
+                    "plan_id": "wg-trial",
+                    "label": "test_48213",
+                    "quota_bytes": 524288000,
+                    "expires_at": null,
+                    "on_hold": {
+                      "duration_seconds": 86400
+                    },
+                    "kind": "test"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Service"
+                },
+                "examples": {
+                  "created": {
+                    "value": {
+                      "id": "6c488a2b-fd7e-4f25-a3bf-929775b56690",
+                      "label": "fx_48213_k2m",
+                      "plan_id": "wg-30d-50gb",
+                      "status": "active",
+                      "enabled": true,
+                      "used_bytes": 0,
+                      "quota_bytes": 53687091200,
+                      "expires_at": "2027-01-12T10:00:00Z",
+                      "on_hold_duration_seconds": null,
+                      "online_at": null,
+                      "subscription_url": "https://sub.example.org/s/2f7d0c9e1a",
+                      "capabilities": [
+                        "create",
+                        "read",
+                        "configs",
+                        "renew",
+                        "delete",
+                        "set_enabled",
+                        "reset_usage",
+                        "rotate_configs"
+                      ],
+                      "created_at": "2026-12-13T10:00:00Z",
+                      "updated_at": "2026-12-13T10:00:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay of an earlier successful create with the same id and body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Service"
+                },
+                "examples": {
+                  "replay": {
+                    "value": {
+                      "id": "6c488a2b-fd7e-4f25-a3bf-929775b56690",
+                      "label": "fx_48213_k2m",
+                      "plan_id": "wg-30d-50gb",
+                      "status": "active",
+                      "enabled": true,
+                      "used_bytes": 0,
+                      "quota_bytes": 53687091200,
+                      "expires_at": "2027-01-12T10:00:00Z",
+                      "on_hold_duration_seconds": null,
+                      "online_at": null,
+                      "subscription_url": "https://sub.example.org/s/2f7d0c9e1a",
+                      "capabilities": [
+                        "create",
+                        "read",
+                        "configs",
+                        "renew",
+                        "delete",
+                        "set_enabled",
+                        "reset_usage",
+                        "rotate_configs"
+                      ],
+                      "created_at": "2026-12-13T10:00:00Z",
+                      "updated_at": "2026-12-13T10:00:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "$ref": "#/components/responses/Pending"
+          },
+          "400": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "services"
+        ],
+        "operationId": "readService",
+        "summary": "Read status, limits and usage (capability: read)",
+        "description": "Called for service details, every monitoring cron pass, renewal verification and reconciliation after an uncertain write. 404 means the id is unknown to this account or was deleted; Faoxima treats it as confirmed absence. Any other failure is treated as unknown, never as absence.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Service"
+                },
+                "examples": {
+                  "active": {
+                    "value": {
+                      "id": "6c488a2b-fd7e-4f25-a3bf-929775b56690",
+                      "label": "fx_48213_k2m",
+                      "plan_id": "wg-30d-50gb",
+                      "status": "active",
+                      "enabled": true,
+                      "used_bytes": 0,
+                      "quota_bytes": 53687091200,
+                      "expires_at": "2027-01-12T10:00:00Z",
+                      "on_hold_duration_seconds": null,
+                      "online_at": null,
+                      "subscription_url": "https://sub.example.org/s/2f7d0c9e1a",
+                      "capabilities": [
+                        "create",
+                        "read",
+                        "configs",
+                        "renew",
+                        "delete",
+                        "set_enabled",
+                        "reset_usage",
+                        "rotate_configs"
+                      ],
+                      "created_at": "2026-12-13T10:00:00Z",
+                      "updated_at": "2026-12-13T10:00:00Z"
+                    }
+                  },
+                  "disabled": {
+                    "value": {
+                      "id": "6c488a2b-fd7e-4f25-a3bf-929775b56690",
+                      "label": "fx_48213_k2m",
+                      "plan_id": "wg-30d-50gb",
+                      "status": "disabled",
+                      "enabled": false,
+                      "used_bytes": 1073741824,
+                      "quota_bytes": 53687091200,
+                      "expires_at": "2027-01-12T10:00:00Z",
+                      "on_hold_duration_seconds": null,
+                      "online_at": null,
+                      "subscription_url": "https://sub.example.org/s/2f7d0c9e1a",
+                      "capabilities": [
+                        "create",
+                        "read",
+                        "configs",
+                        "renew",
+                        "delete",
+                        "set_enabled",
+                        "reset_usage",
+                        "rotate_configs"
+                      ],
+                      "created_at": "2026-12-13T10:00:00Z",
+                      "updated_at": "2026-12-20T09:00:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "services"
+        ],
+        "operationId": "changeService",
+        "summary": "Renew, enable/disable, reset usage or rotate configuration",
+        "description": "Targets are absolute: Faoxima computes the final quota and expiry and sends them, so applying the same request twice changes nothing. Fields that are not sent keep their value. renew requires the renew capability (and reset_usage when reset_usage is true); set_enabled, reset_usage and rotate_configs require their capabilities. An undeclared action returns 422 unsupported_action and must not change the service. A renewal Idempotency-Key is derived from the Faoxima operation id and is reused for every retry of that renewal.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceChange"
+              },
+              "examples": {
+                "renew": {
+                  "value": {
+                    "action": "renew",
+                    "quota_bytes": 107374182400,
+                    "expires_at": "2027-02-12T10:00:00Z",
+                    "reset_usage": true,
+                    "enable": true
+                  }
+                },
+                "extraTime": {
+                  "value": {
+                    "action": "renew",
+                    "expires_at": "2027-01-19T10:00:00Z"
+                  }
+                },
+                "extraVolume": {
+                  "value": {
+                    "action": "renew",
+                    "quota_bytes": 64424509440
+                  }
+                },
+                "disable": {
+                  "value": {
+                    "action": "set_enabled",
+                    "enabled": false
+                  }
+                },
+                "reset": {
+                  "value": {
+                    "action": "reset_usage"
+                  }
+                },
+                "rotate": {
+                  "value": {
+                    "action": "rotate_configs"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Service after the change (also returned for a replay)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Service"
+                },
+                "examples": {
+                  "renewed": {
+                    "value": {
+                      "id": "6c488a2b-fd7e-4f25-a3bf-929775b56690",
+                      "label": "fx_48213_k2m",
+                      "plan_id": "wg-30d-50gb",
+                      "status": "active",
+                      "enabled": true,
+                      "used_bytes": 0,
+                      "quota_bytes": 107374182400,
+                      "expires_at": "2027-02-12T10:00:00Z",
+                      "on_hold_duration_seconds": null,
+                      "online_at": null,
+                      "subscription_url": "https://sub.example.org/s/2f7d0c9e1a",
+                      "capabilities": [
+                        "create",
+                        "read",
+                        "configs",
+                        "renew",
+                        "delete",
+                        "set_enabled",
+                        "reset_usage",
+                        "rotate_configs"
+                      ],
+                      "created_at": "2026-12-13T10:00:00Z",
+                      "updated_at": "2027-01-10T08:30:00Z"
+                    }
+                  },
+                  "disabled": {
+                    "value": {
+                      "id": "6c488a2b-fd7e-4f25-a3bf-929775b56690",
+                      "label": "fx_48213_k2m",
+                      "plan_id": "wg-30d-50gb",
+                      "status": "disabled",
+                      "enabled": false,
+                      "used_bytes": 1073741824,
+                      "quota_bytes": 53687091200,
+                      "expires_at": "2027-01-12T10:00:00Z",
+                      "on_hold_duration_seconds": null,
+                      "online_at": null,
+                      "subscription_url": "https://sub.example.org/s/2f7d0c9e1a",
+                      "capabilities": [
+                        "create",
+                        "read",
+                        "configs",
+                        "renew",
+                        "delete",
+                        "set_enabled",
+                        "reset_usage",
+                        "rotate_configs"
+                      ],
+                      "created_at": "2026-12-13T10:00:00Z",
+                      "updated_at": "2026-12-20T09:00:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "$ref": "#/components/responses/Pending"
+          },
+          "400": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "services"
+        ],
+        "operationId": "deleteService",
+        "summary": "Remove a service (capability: delete)",
+        "description": "Return 204 when the service was removed or was already absent from this account. 404 is accepted as confirmed absence as well. Keep a tombstone of the id so a later PUT with the same id returns 409 service_deleted. Network failure, 202, 429 and 5xx keep the service eligible for retry in Faoxima.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted or already absent"
+          },
+          "202": {
+            "$ref": "#/components/responses/Pending"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/services/{id}/configs": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ServiceId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "configs"
+        ],
+        "operationId": "getServiceConfigs",
+        "summary": "Client configuration: subscription URL, direct links and files (capability: configs)",
+        "description": "Faoxima validates every entry and drops invalid ones; a file with a valid extension and incomplete contents counts as a delivery failure. Entry ids must be stable for the same configuration until rotation, and file contents must be stable between calls, because Faoxima keys delivery state by service id, entry id and content hash. Return 202, or 503 with code config_pending, plus Retry-After while configuration is not ready yet.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Available configuration",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Configs"
+                },
+                "examples": {
+                  "wireguard": {
+                    "value": {
+                      "revision": "3",
+                      "configs": [
+                        {
+                          "id": "sub",
+                          "kind": "subscription",
+                          "name": "Subscription",
+                          "url": "https://sub.example.org/s/2f7d0c9e1a",
+                          "order": 0
+                        },
+                        {
+                          "id": "wg-de1",
+                          "kind": "file",
+                          "name": "Germany WireGuard",
+                          "protocol": "wireguard",
+                          "filename": "de1-wireguard.conf",
+                          "encoding": "utf-8",
+                          "content": "[Interface]\nPrivateKey = yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=\nAddress = 10.66.0.12/32\nDNS = 1.1.1.1\n\n[Peer]\nPublicKey = xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=\nPresharedKey = 9g5O8Zf3lq9tYb3oY3o7Rk3l3QmYQyJm0Q3cB2Wl0aE=\nEndpoint = wg-de1.example.org:51820\nAllowedIPs = 0.0.0.0/0, ::/0\nPersistentKeepalive = 25\n",
+                          "order": 1
+                        },
+                        {
+                          "id": "ovpn-de1",
+                          "kind": "file",
+                          "name": "Germany OpenVPN",
+                          "protocol": "openvpn",
+                          "filename": "de1.ovpn",
+                          "encoding": "base64",
+                          "content": "Y2xpZW50CmRldiB0dW4KcHJvdG8gdWRwCnJlbW90ZSBvdnBuLWRlMS5leGFtcGxlLm9yZyAxMTk0CnJlc29sdi1yZXRyeSBpbmZpbml0ZQpub2JpbmQKcmVtb3RlLWNlcnQtdGxzIHNlcnZlcgpjaXBoZXIgQUVTLTI1Ni1HQ00KdmVyYiAzCjxjYT4KLS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tClNBTVBMRV9DQV9DRVJUSUZJQ0FURV9QTEFDRUhPTERFUgotLS0tLUVORCBDRVJUSUZJQ0FURS0tLS0tCjwvY2E+Cg==",
+                          "order": 2
+                        }
+                      ]
+                    }
+                  },
+                  "links": {
+                    "value": {
+                      "configs": [
+                        {
+                          "id": "vless-de1",
+                          "kind": "link",
+                          "name": "Germany VLESS",
+                          "protocol": "vless",
+                          "url": "vless://00000000-0000-4000-8000-000000000000@de1.example.org:443?security=tls&type=ws&path=%2Fws#Germany",
+                          "order": 1
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "$ref": "#/components/responses/Pending"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ConnectorKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Dedicated, revocable key for one Faoxima installation, 24 to 512 printable ASCII characters without spaces. Support at least two active keys per account so the administrator can rotate without downtime. Never accept it over plain HTTP."
+      }
+    },
+    "parameters": {
+      "ServiceId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Faoxima-assigned id (UUID v4 for services created by Faoxima). Adopted services may use the connector's own id: 1 to 64 characters [A-Za-z0-9._:-].",
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:\\-]{0,63}$"
+        }
+      },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "description": "Opaque, 16 to 128 characters. Scope it to the authenticated account, method and path. Keep the stored result or pending state for at least 7 days. Same key with the same body replays the stored result; same key with a different body returns 409 idempotency_conflict; a request with a key that is still running returns 202 or 409 operation_in_progress.",
+        "schema": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128
+        }
+      },
+      "RequestId": {
+        "name": "X-Faoxima-Request-Id",
+        "in": "header",
+        "required": false,
+        "description": "Random id per HTTP request, for correlating adapter logs. Not an idempotency key.",
+        "schema": {
+          "type": "string",
+          "maxLength": 64
+        }
+      }
+    },
+    "responses": {
+      "Pending": {
+        "description": "Accepted or still running; outcome not final. Faoxima treats it as uncertain, keeps the operation identity and reconciles by reading the service and retrying with the same key.",
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "pending": {
+                "value": {
+                  "error": {
+                    "code": "operation_pending",
+                    "message": "Upstream is still applying the change",
+                    "retry_after": 30
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Validation": {
+        "description": "Malformed request; nothing changed",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "invalid": {
+                "value": {
+                  "error": {
+                    "code": "validation_failed",
+                    "message": "quota_bytes must be a non-negative integer or null"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing or invalid key; nothing changed",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "invalidKey": {
+                "value": {
+                  "error": {
+                    "code": "invalid_key",
+                    "message": "Unknown or revoked key"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Key valid but not allowed for this operation or resource; nothing changed",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "forbidden": {
+                "value": {
+                  "error": {
+                    "code": "forbidden",
+                    "message": "Key is not allowed to create services"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Service unknown to this account or already deleted (confirmed absence)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "missing": {
+                "value": {
+                  "error": {
+                    "code": "service_not_found",
+                    "message": "No such service"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Conflicting state. idempotency_conflict and conflict are treated as uncertain; label_conflict and service_deleted are definitive and nothing changed.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "idempotency": {
+                "value": {
+                  "error": {
+                    "code": "idempotency_conflict",
+                    "message": "Key reused with a different body"
+                  }
+                }
+              },
+              "label": {
+                "value": {
+                  "error": {
+                    "code": "label_conflict",
+                    "message": "Label already used by another service"
+                  }
+                }
+              },
+              "deleted": {
+                "value": {
+                  "error": {
+                    "code": "service_deleted",
+                    "message": "This id was deleted"
+                  }
+                }
+              },
+              "running": {
+                "value": {
+                  "error": {
+                    "code": "operation_in_progress",
+                    "message": "Another request with this key is running",
+                    "retry_after": 5
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Unprocessable": {
+        "description": "Valid JSON that cannot be applied; nothing changed",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "unsupported": {
+                "value": {
+                  "error": {
+                    "code": "unsupported_action",
+                    "message": "reset_usage is not supported by this panel"
+                  }
+                }
+              },
+              "unknownPlan": {
+                "value": {
+                  "error": {
+                    "code": "plan_unknown",
+                    "message": "Unknown plan wg-90d"
+                  }
+                }
+              },
+              "option": {
+                "value": {
+                  "error": {
+                    "code": "unsupported_option",
+                    "message": "on_hold is not supported on this plan"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Unsupported": {
+        "description": "Capability not implemented",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "unsupported": {
+                "value": {
+                  "error": {
+                    "code": "unsupported_capability",
+                    "message": "lookup is not supported"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "Throttled; retry later with the same key",
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "limited": {
+                "value": {
+                  "error": {
+                    "code": "rate_limited",
+                    "message": "Too many requests",
+                    "retry_after": 20
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Unavailable": {
+        "description": "Temporary failure of the connector or upstream panel. For writes the outcome is uncertain unless the connector guarantees nothing was sent upstream.",
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "upstream": {
+                "value": {
+                  "error": {
+                    "code": "upstream_unavailable",
+                    "message": "Panel API did not respond",
+                    "retry_after": 60
+                  }
+                }
+              },
+              "configPending": {
+                "value": {
+                  "error": {
+                    "code": "config_pending",
+                    "message": "Configuration is being generated",
+                    "retry_after": 15
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "ByteCount": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 0,
+        "format": "int64"
+      },
+      "Timestamp": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "format": "date-time",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$",
+        "description": "UTC RFC 3339 with Z, or null"
+      },
+      "Capability": {
+        "type": "string",
+        "enum": [
+          "create",
+          "read",
+          "configs",
+          "renew",
+          "delete",
+          "set_enabled",
+          "reset_usage",
+          "rotate_configs",
+          "plans",
+          "lookup",
+          "on_hold",
+          "ip_limit",
+          "device_limit"
+        ],
+        "description": "Unknown values are ignored by Faoxima, so a connector may announce future capabilities."
+      },
+      "ConfigKind": {
+        "type": "string",
+        "enum": [
+          "subscription",
+          "link",
+          "file"
+        ]
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "version",
+          "status",
+          "capabilities",
+          "config_kinds"
+        ],
+        "properties": {
+          "version": {
+            "const": "1"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "degraded"
+            ]
+          },
+          "upstream": {
+            "type": "object",
+            "properties": {
+              "reachable": {
+                "type": "boolean"
+              },
+              "latency_ms": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "message": {
+                "type": "string",
+                "maxLength": 160
+              }
+            }
+          },
+          "panel": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "version": {
+                "type": "string",
+                "maxLength": 60
+              }
+            }
+          },
+          "capabilities": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 64,
+            "items": {
+              "$ref": "#/components/schemas/Capability"
+            }
+          },
+          "config_kinds": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/ConfigKind"
+            }
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "max_file_bytes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1048576
+              },
+              "max_configs": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32
+              },
+              "rate_limit_per_minute": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "idempotency_retention_seconds": {
+                "type": "integer",
+                "minimum": 604800
+              },
+              "max_label_length": {
+                "type": "integer",
+                "minimum": 16
+              }
+            }
+          }
+        }
+      },
+      "Plan": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:\\-]{0,127}$"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "protocols": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9_]{1,40}$"
+            }
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Capability"
+            },
+            "description": "When present, only these capabilities apply to services on this plan."
+          }
+        }
+      },
+      "PlanList": {
+        "type": "object",
+        "required": [
+          "plans"
+        ],
+        "properties": {
+          "plans": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/Plan"
+            }
+          }
+        }
+      },
+      "ServiceStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "pending",
+          "on_hold",
+          "disabled",
+          "expired",
+          "limited",
+          "quota_exhausted"
+        ],
+        "description": "pending: provisioning not finished. on_hold: waiting for first connection (expiry starts then). limited: quota used up. quota_exhausted is the draft name of limited and is still accepted."
+      },
+      "CreateService": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "plan_id",
+          "label",
+          "quota_bytes",
+          "expires_at"
+        ],
+        "properties": {
+          "plan_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:\\-]{0,127}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 191,
+            "description": "Faoxima username of the service. Display name only; identity is the path id."
+          },
+          "quota_bytes": {
+            "$ref": "#/components/schemas/ByteCount",
+            "description": "null = unlimited"
+          },
+          "expires_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "null = no expiry, or expiry starts on first connection when on_hold is sent"
+          },
+          "on_hold": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "duration_seconds"
+            ],
+            "properties": {
+              "duration_seconds": {
+                "type": "integer",
+                "minimum": 60
+              }
+            },
+            "description": "Sent only when the on_hold capability is declared"
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "ip_limit": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "device_limit": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "description": "Each key is sent only when its capability is declared"
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Faoxima invoice id, for support lookups. Contains no personal data."
+          },
+          "kind": {
+            "enum": [
+              "paid",
+              "test",
+              "admin",
+              "bulk",
+              "gift"
+            ]
+          }
+        }
+      },
+      "Service": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "enabled",
+          "used_bytes",
+          "quota_bytes",
+          "expires_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "plan_id": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ServiceStatus"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Administrative switch, independent of quota and expiry. false is shown as disabled in Faoxima."
+          },
+          "used_bytes": {
+            "$ref": "#/components/schemas/ByteCount",
+            "description": "null = unavailable"
+          },
+          "quota_bytes": {
+            "$ref": "#/components/schemas/ByteCount",
+            "description": "null = unlimited"
+          },
+          "expires_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "null = no expiry"
+          },
+          "on_hold_duration_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "online_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "Last connection, or null"
+          },
+          "subscription_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "maxLength": 8192
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Capability"
+            },
+            "description": "Optional per-service narrowing, for example when support differs by protocol"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        }
+      },
+      "ServiceList": {
+        "type": "object",
+        "required": [
+          "services"
+        ],
+        "properties": {
+          "services": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/Service"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Renew": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "quota_bytes"
+            ]
+          },
+          {
+            "required": [
+              "expires_at"
+            ]
+          }
+        ],
+        "properties": {
+          "action": {
+            "const": "renew"
+          },
+          "quota_bytes": {
+            "$ref": "#/components/schemas/ByteCount",
+            "description": "Final quota; null = unlimited"
+          },
+          "expires_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "Final expiry; null = no expiry"
+          },
+          "reset_usage": {
+            "type": "boolean",
+            "default": false,
+            "description": "Reset used_bytes to 0 in the same atomic change (needs reset_usage)"
+          },
+          "enable": {
+            "type": "boolean",
+            "default": false,
+            "description": "Also set enabled=true and leave expired/limited state"
+          }
+        }
+      },
+      "SetEnabled": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "enabled"
+        ],
+        "properties": {
+          "action": {
+            "const": "set_enabled"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ResetUsage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "const": "reset_usage"
+          }
+        }
+      },
+      "RotateConfigs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "const": "rotate_configs"
+          }
+        },
+        "description": "Invalidate the current credentials and subscription link and issue new ones. GET /configs afterwards returns new entry ids or contents."
+      },
+      "ServiceChange": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Renew"
+          },
+          {
+            "$ref": "#/components/schemas/SetEnabled"
+          },
+          {
+            "$ref": "#/components/schemas/ResetUsage"
+          },
+          {
+            "$ref": "#/components/schemas/RotateConfigs"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "action",
+          "mapping": {
+            "renew": "#/components/schemas/Renew",
+            "set_enabled": "#/components/schemas/SetEnabled",
+            "reset_usage": "#/components/schemas/ResetUsage",
+            "rotate_configs": "#/components/schemas/RotateConfigs"
+          }
+        }
+      },
+      "FileEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "filename",
+          "encoding",
+          "content"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:\\-]{0,63}$"
+          },
+          "kind": {
+            "const": "file"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Button label in Telegram and the Mini App"
+          },
+          "protocol": {
+            "enum": [
+              "wireguard",
+              "amneziawg",
+              "openvpn",
+              "other"
+            ],
+            "default": "other"
+          },
+          "filename": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^[^./\\\\][^/\\\\]*\\.[A-Za-z0-9]{1,10}$",
+            "description": "Basename with extension, at most 128 bytes, not starting with a dot, using only letters, digits, space and . _ ( ) -. Use .conf for wireguard/amneziawg and .ovpn for openvpn."
+          },
+          "encoding": {
+            "enum": [
+              "base64",
+              "utf-8"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 1398104,
+            "description": "At most 1 MiB (or limits.max_file_bytes) after decoding"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Optional checksum of the decoded bytes"
+          },
+          "order": {
+            "type": "integer",
+            "description": "Ascending display order; ties keep array order"
+          }
+        }
+      },
+      "LinkEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "url"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:\\-]{0,63}$"
+          },
+          "kind": {
+            "enum": [
+              "link",
+              "subscription"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "protocol": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]{1,40}$"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 8192,
+            "description": "subscription: http(s) URL. link: any client URI scheme such as vless://, vmess://, trojan://, ss://, hysteria2://"
+          },
+          "order": {
+            "type": "integer"
+          }
+        }
+      },
+      "ConfigEntry": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/FileEntry"
+          },
+          {
+            "$ref": "#/components/schemas/LinkEntry"
+          }
+        ]
+      },
+      "Configs": {
+        "type": "object",
+        "required": [
+          "configs"
+        ],
+        "properties": {
+          "configs": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/components/schemas/ConfigEntry"
+            }
+          },
+          "pending": {
+            "type": "boolean",
+            "default": false,
+            "description": "true with an empty list means configuration is not ready yet"
+          },
+          "revision": {
+            "type": "string",
+            "maxLength": 64
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "invalid_key",
+                  "forbidden",
+                  "validation_failed",
+                  "plan_unknown",
+                  "unsupported_action",
+                  "unsupported_capability",
+                  "unsupported_option",
+                  "service_not_found",
+                  "service_deleted",
+                  "label_conflict",
+                  "idempotency_conflict",
+                  "operation_in_progress",
+                  "operation_pending",
+                  "config_pending",
+                  "rate_limited",
+                  "payload_too_large",
+                  "upstream_unavailable",
+                  "internal_error"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "maxLength": 300,
+                "description": "Short, safe text. Faoxima shows at most 160 characters and strips URLs and long tokens. Never include keys, configs or raw upstream bodies."
+              },
+              "retry_after": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

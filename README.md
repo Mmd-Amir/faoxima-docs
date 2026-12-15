@@ -30,12 +30,15 @@
 | [`install.html`](https://mmd-amir.github.io/faoxima-docs/install.html) | راهنمای نصب و راه‌اندازی (سرور اوبونتو و هاست cPanel/aaPanel) |
 | [`migrate.html`](https://mmd-amir.github.io/faoxima-docs/migrate.html) | راهنمای مهاجرت از ربات میرزا |
 | [`errors.html`](https://mmd-amir.github.io/faoxima-docs/errors.html) | مرجع کامل خطاهای ربات و راه‌حل هرکدام |
+| [`panel-api.html`](https://mmd-amir.github.io/faoxima-docs/panel-api.html) | فهرست دسته‌بندی‌شدهٔ کانکتور عمومی پنل ([پرامپت آماده](https://mmd-amir.github.io/faoxima-docs/panel-api/ai-prompt.html)، [OpenAPI](https://mmd-amir.github.io/faoxima-docs/panel-api.openapi.json)) |
+| [`payment-gateway.html`](https://mmd-amir.github.io/faoxima-docs/payment-gateway.html) | درگاه سفارشی API — راهنمای اتصال مستقیم درگاه پرداخت، نمونهٔ فرضی و [پرامپت ساخت فایل تنظیمات](https://mmd-amir.github.io/faoxima-docs/payment-gateway-prompt.html) |
+| [`payment-connector.html`](https://mmd-amir.github.io/faoxima-docs/payment-connector.html) | کانکتور پرداخت — اتصال آداپتر با آدرس HTTPS و کلید API، قرارداد نسخهٔ ۱، قالب آداپتر و [پرامپت ساخت آداپتر](https://mmd-amir.github.io/faoxima-docs/payment-connector-prompt.html) |
 
 ### ✨ ویژگی‌های کلیدی faoxima
 
 - 📱 **مینی‌اپ تلگرام** — تجربهٔ خرید، تمدید و مدیریت سرویس به‌صورت اپلیکیشن (SPA) داخل تلگرام
 - 💳 **درگاه‌های پرداخت متعدد** — زرین‌پال، ترونادو، تون‌پی، کیوب‌پی، بلوپال، Variza، AbanGateway، NowPayments، Plisio (کریپتو)، اطلس پی، ریالیت، تترامیناتور و فوراپ (تأیید خودکار با بررسی پیامک، بدون کارمزد)
-- 🧩 **پشتیبانی چندپنلی** — مرزبان، پاسارگارد، 3x-ui، Remnawave، Guard، Rebecca، JovadPanel و فروش دستی
+- 🧩 **پشتیبانی چندپنلی** — مرزبان، پاسارگارد، 3x-ui، Remnawave، Guard، Rebecca، JovadPanel، فروش دستی و هر پنل دیگری از طریق کانکتور عمومی پنل
 - 🎁 **کد تخفیف و هدیه** — تعریف کدهای اختصاصی برای کاربران و نمایندگان
 - 📦 **انبارداری پیشرفته** — فروش دستی عمده، پنل اضطراری و انبار شبکهٔ ملی
 - 🎫 **تیکت و پشتیبانی** — سیستم تیکتینگ با دپارتمان‌های قابل تعریف
